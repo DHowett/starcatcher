@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
+	"os/signal"
 	"time"
 
 	"github.com/google/go-github/github"
@@ -20,6 +20,29 @@ func githubGetUsername(ctx context.Context, client *github.Client) (string, erro
 		return "", err
 	}
 	return u.GetLogin(), nil
+}
+
+func githubGetAllStarred(ctx context.Context, client *github.Client, user string) ([]*github.StarredRepository, error) {
+	opt := &github.ActivityListStarredOptions{
+		ListOptions: github.ListOptions{PerPage: 100},
+	}
+
+	repos := make([]*github.StarredRepository, 0, 16)
+	for {
+		r, response, err := client.Activity.ListStarred(ctx, user, opt)
+		if err != nil {
+			return nil, err
+		}
+
+		repos = append(repos, r...)
+
+		if response.NextPage == 0 {
+			break
+		}
+		opt.Page = response.NextPage
+	}
+
+	return repos, nil
 }
 
 type date struct {
@@ -70,4 +93,23 @@ func main() {
 	}
 
 	log.Infof("Looking for %s' starred repositories", opts.GithubUsername)
+	if !opts.StarredSince.Time.IsZero() {
+		log.Infof("... on or after %s", opts.StarredSince.Time.Format(time.DateOnly))
+	}
+
+	ctx, ctrlCContextClose := signal.NotifyContext(context.Background(), os.Interrupt)
+
+	r, err := githubGetAllStarred(ctx, githubClient, opts.GithubUsername)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	ctrlCContextClose()
+
+	for _, v := range r {
+		t := v.StarredAt.Local()
+		if t.After(opts.StarredSince.Time) {
+			log.Println(*v.Repository.FullName, v.StarredAt.Local().String())
+		}
+	}
 }
