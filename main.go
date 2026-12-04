@@ -16,59 +16,6 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-func githubGetUsername(ctx context.Context, client *github.Client) (string, error) {
-	u, _, err := client.Users.Get(ctx, "")
-	if err != nil {
-		return "", err
-	}
-	return u.GetLogin(), nil
-}
-
-func githubGetAllStarred(ctx context.Context, client *github.Client, user string) ([]*github.StarredRepository, error) {
-	opt := &github.ActivityListStarredOptions{
-		ListOptions: github.ListOptions{PerPage: 100},
-	}
-
-	repos := make([]*github.StarredRepository, 0, 16)
-	for {
-		r, response, err := client.Activity.ListStarred(ctx, user, opt)
-		if err != nil {
-			return nil, err
-		}
-
-		repos = append(repos, r...)
-
-		if response.NextPage == 0 {
-			break
-		}
-		opt.Page = response.NextPage
-	}
-
-	return repos, nil
-}
-
-func giteaGetAllRepos(ctx context.Context, client *gt.Client, namespace string) ([]*gt.Repository, error) {
-	_ = namespace // put Team ID in the repo options after resolving it
-	opt := gt.SearchRepoOptions{
-		ListOptions: gt.ListOptions{PageSize: 100},
-	}
-
-	repos := make([]*gt.Repository, 0, 16)
-	for {
-		r, response, err := client.Repositories.SearchRepos(ctx, opt)
-		if err != nil {
-			return nil, err
-		}
-
-		repos = append(repos, r...)
-		if response.NextPage == 0 {
-			break
-		}
-		opt.Page = response.NextPage
-	}
-	return repos, nil
-}
-
 type date struct {
 	time.Time
 }
@@ -112,9 +59,11 @@ func main() {
 	githubHttpClient := oauth2.NewClient(context.Background(), githubTokenSource)
 	githubClient := github.NewClient(githubHttpClient)
 
+	ctx, ctrlCContextClose := signal.NotifyContext(context.Background(), os.Interrupt)
+
 	if opts.GithubUsername == "" {
 		log.Info("Discovering GitHub username")
-		u, err := githubGetUsername(context.Background(), githubClient)
+		u, err := githubGetUsername(ctx, githubClient)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -125,8 +74,6 @@ func main() {
 	if !opts.StarredSince.Time.IsZero() {
 		log.Infof("... on or after %s", opts.StarredSince.Time.Format(time.DateOnly))
 	}
-
-	ctx, ctrlCContextClose := signal.NotifyContext(context.Background(), os.Interrupt)
 
 	var githubStars []*github.StarredRepository
 	var giteaRepos []*gt.Repository
