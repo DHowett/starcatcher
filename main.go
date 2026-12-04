@@ -4,8 +4,10 @@ import (
 	"context"
 	"os"
 	"os/signal"
+	"sync"
 	"time"
 
+	gt "gitea.dev/sdk"
 	"github.com/google/go-github/github"
 	"golang.org/x/oauth2"
 
@@ -45,6 +47,28 @@ func githubGetAllStarred(ctx context.Context, client *github.Client, user string
 	return repos, nil
 }
 
+func giteaGetAllRepos(ctx context.Context, client *gt.Client, namespace string) ([]*gt.Repository, error) {
+	_ = namespace // put Team ID in the repo options after resolving it
+	opt := gt.SearchRepoOptions{
+		ListOptions: gt.ListOptions{PageSize: 100},
+	}
+
+	repos := make([]*gt.Repository, 0, 16)
+	for {
+		r, response, err := client.Repositories.SearchRepos(ctx, opt)
+		if err != nil {
+			return nil, err
+		}
+
+		repos = append(repos, r...)
+		if response.NextPage == 0 {
+			break
+		}
+		opt.Page = response.NextPage
+	}
+	return repos, nil
+}
+
 type date struct {
 	time.Time
 }
@@ -79,6 +103,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	giteaClient, err := gt.NewClient(opts.GiteaUrl, gt.SetToken(opts.GiteaPat))
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	githubTokenSource := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: opts.GithubPat})
 	githubHttpClient := oauth2.NewClient(context.Background(), githubTokenSource)
 	githubClient := github.NewClient(githubHttpClient)
@@ -99,17 +128,50 @@ func main() {
 
 	ctx, ctrlCContextClose := signal.NotifyContext(context.Background(), os.Interrupt)
 
-	r, err := githubGetAllStarred(ctx, githubClient, opts.GithubUsername)
-	if err != nil {
-		log.Fatal(err)
+	var githubStars []*github.StarredRepository
+	var giteaRepos []*gt.Repository
+
+	var wg sync.WaitGroup
+
+	done := make(chan bool)
+	wg.Go(func() {
+		r, err := githubGetAllStarred(ctx, githubClient, opts.GithubUsername)
+		if err != nil {
+			log.Fatal(err)
+		}
+		githubStars = r
+	})
+
+	wg.Go(func() {
+		r, err := giteaGetAllRepos(ctx, giteaClient, "")
+		if err != nil {
+			log.Fatal(err)
+		}
+		giteaRepos = r
+	})
+
+	go func() {
+		wg.Wait()
+		done <- true
+	}()
+
+	select {
+	case <-ctx.Done():
+		log.Warn("bailing out")
+		os.Exit(1)
+	case <-done:
 	}
 
 	ctrlCContextClose()
 
-	for _, v := range r {
+	for _, v := range githubStars {
 		t := v.StarredAt.Local()
 		if t.After(opts.StarredSince.Time) {
 			log.Println(*v.Repository.FullName, v.StarredAt.Local().String())
 		}
+	}
+
+	for _, v := range giteaRepos {
+		log.Println(v.FullName)
 	}
 }
