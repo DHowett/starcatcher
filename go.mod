@@ -5,6 +5,8 @@ go 1.26.5
 require (
 	gitea.dev/sdk v1.5.2
 	github.com/google/go-github v17.0.0+incompatible
+	github.com/jessevdk/go-flags v1.6.1
+	github.com/sirupsen/logrus v1.10.2
 )
 
 require (

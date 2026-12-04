@@ -1,0 +1,45 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/jessevdk/go-flags"
+
+	_ "github.com/sirupsen/logrus"
+)
+
+type date time.Time
+
+func (d *date) UnmarshalFlag(value string) (err error) {
+	*(*time.Time)(d), err = time.Parse(time.DateOnly, value)
+	return
+}
+
+var opts struct {
+	Config func(s string) error `long:"config" short:"c" description:"path to a config.ini" no-ini:"true"`
+
+	GithubPat      string `long:"github-pat" description:"Personal Access Token to GitHub" env:"GITHUB_PAT" value-name:"PAT" required:"true"`
+	GithubUsername string `long:"github-user" description:"User whose stars to mirror (if omitted, we will use the PAT to figure it out)" env:"GITHUB_USER" value-name:"USER" required:"false"`
+	GiteaUrl       string `long:"gitea-url" description:"Base URL of Gitea instance" env:"GITEA_URL" required:"true"`
+	GiteaPat       string `long:"gitea-pat" description:"Personal Access Token to Gitea" env:"GITEA_PAT" value-name:"PAT" required:"true"`
+	StarredSince   date   `long:"starred-since" description:"Only consider repositories starred after this date" env:"STARRED_SINCE" value-name:"YYYY-MM-DD"`
+}
+
+func main() {
+	p := flags.NewParser(&opts, flags.Default)
+	opts.Config = func(path string) error {
+		ini := flags.NewIniParser(p)
+		return ini.ParseFile(path)
+	}
+
+	_, err := p.Parse()
+	if err != nil {
+		if flags.WroteHelp(err) {
+			os.Exit(0)
+		}
+		os.Exit(1)
+	}
+}
