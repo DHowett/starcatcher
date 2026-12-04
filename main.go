@@ -6,10 +6,21 @@ import (
 	"os"
 	"time"
 
+	"github.com/google/go-github/github"
+	"golang.org/x/oauth2"
+
 	"github.com/jessevdk/go-flags"
 
-	_ "github.com/sirupsen/logrus"
+	log "github.com/sirupsen/logrus"
 )
+
+func githubGetUsername(ctx context.Context, client *github.Client) (string, error) {
+	u, _, err := client.Users.Get(ctx, "")
+	if err != nil {
+		return "", err
+	}
+	return u.GetLogin(), nil
+}
 
 type date struct {
 	time.Time
@@ -44,4 +55,19 @@ func main() {
 		}
 		os.Exit(1)
 	}
+
+	githubTokenSource := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: opts.GithubPat})
+	githubHttpClient := oauth2.NewClient(context.Background(), githubTokenSource)
+	githubClient := github.NewClient(githubHttpClient)
+
+	if opts.GithubUsername == "" {
+		log.Info("Discovering GitHub username")
+		u, err := githubGetUsername(context.Background(), githubClient)
+		if err != nil {
+			log.Fatal(err)
+		}
+		opts.GithubUsername = u
+	}
+
+	log.Infof("Looking for %s' starred repositories", opts.GithubUsername)
 }
