@@ -11,10 +11,12 @@ import (
 	_ "github.com/sirupsen/logrus"
 )
 
-type date time.Time
+type date struct {
+	time.Time
+}
 
 func (d *date) UnmarshalFlag(value string) (err error) {
-	*(*time.Time)(d), err = time.Parse(time.DateOnly, value)
+	d.Time, err = time.Parse(time.DateOnly, value)
 	return
 }
 
