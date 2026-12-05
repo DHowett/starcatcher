@@ -6,10 +6,11 @@ import (
 	gt "gitea.dev/sdk"
 )
 
-func giteaGetAllRepos(ctx context.Context, client *gt.Client, namespace string) ([]*gt.Repository, error) {
+func giteaGetAllMirrors(ctx context.Context, client *gt.Client, namespace string) ([]*gt.Repository, error) {
 	_ = namespace // put Team ID in the repo options after resolving it
 	opt := gt.SearchRepoOptions{
 		ListOptions: gt.ListOptions{PageSize: 100},
+		Type:        gt.RepoTypeMirror,
 	}
 
 	repos := make([]*gt.Repository, 0, 16)

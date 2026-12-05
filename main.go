@@ -103,7 +103,7 @@ func main() {
 	})
 
 	wg.Go(func() {
-		r, err := giteaGetAllRepos(ctx, giteaClient, opts.GiteaDestNamespace)
+		r, err := giteaGetAllMirrors(ctx, giteaClient, opts.GiteaDestNamespace)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -138,7 +138,22 @@ func main() {
 		return r.FullName
 	})
 
+	giteaMirrorSet := mapFunc(giteaRepos, func(r *gt.Repository) string {
+		return r.OriginalURL
+	})
+
 	for _, v := range githubStars {
+		fn := v.Repository.GetFullName()
+		logger := log.WithField("src", fn)
+
+		if m, ok := giteaMirrorSet[v.Repository.GetCloneURL()]; ok {
+			logger.WithFields(log.Fields{
+				"match": "clone_url",
+				"dest":  m.FullName,
+			}).Print("repo found")
+			continue
+		}
+
 		destNamespace, destName := v.Repository.GetOwner().GetLogin(), v.Repository.GetName()
 		if opts.GiteaDestNamespace != "" {
 			destName = fmt.Sprintf("%s-%s", destNamespace, destName)
@@ -146,10 +161,12 @@ func main() {
 		}
 
 		n := fmt.Sprintf("%s/%s", destNamespace, destName)
+		logger = logger.WithField("dest", n)
+
 		if _, ok := giteaRepoSet[n]; ok {
-			log.Printf("%s exists on Gitea as %s", v.Repository.GetFullName(), n)
+			logger.WithField("match", "name").Print("repo found")
 		} else {
-			log.Warnf("%s will be mirrored as %s", v.Repository.GetFullName(), n)
+			logger.Warn("repo needs mirroring")
 		}
 	}
 }
