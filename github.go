@@ -4,7 +4,14 @@ import (
 	"context"
 
 	"github.com/google/go-github/github"
+	"golang.org/x/oauth2"
 )
+
+func newGithubClientWithToken(token string) (*github.Client, error) {
+	ts := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})
+	h := oauth2.NewClient(context.Background(), ts)
+	return github.NewClient(h), nil
+}
 
 func githubGetUsername(ctx context.Context, client *github.Client) (string, error) {
 	u, _, err := client.Users.Get(ctx, "")

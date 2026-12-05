@@ -9,7 +9,6 @@ import (
 
 	gt "gitea.dev/sdk"
 	"github.com/google/go-github/github"
-	"golang.org/x/oauth2"
 
 	"github.com/jessevdk/go-flags"
 
@@ -55,9 +54,10 @@ func main() {
 		log.Fatal(err)
 	}
 
-	githubTokenSource := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: opts.GithubPat})
-	githubHttpClient := oauth2.NewClient(context.Background(), githubTokenSource)
-	githubClient := github.NewClient(githubHttpClient)
+	githubClient, err := newGithubClientWithToken(opts.GithubPat)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	ctx, ctrlCContextClose := signal.NotifyContext(context.Background(), os.Interrupt)
 
