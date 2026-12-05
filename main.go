@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/signal"
+	"slices"
 	"sync"
 	"time"
 
@@ -14,6 +16,14 @@ import (
 
 	log "github.com/sirupsen/logrus"
 )
+
+func mapFunc[S ~[]V, K comparable, V any](s S, f func(v V) K) map[K]V {
+	m := make(map[K]V, len(s))
+	for _, v := range s {
+		m[f(v)] = v
+	}
+	return m
+}
 
 type date struct {
 	time.Time
@@ -29,9 +39,12 @@ var opts struct {
 
 	GithubPat      string `long:"github-pat" description:"Personal Access Token to GitHub" env:"GITHUB_PAT" value-name:"PAT" required:"true"`
 	GithubUsername string `long:"github-user" description:"User whose stars to mirror (if omitted, we will use the PAT to figure it out)" env:"GITHUB_USER" value-name:"USER" required:"false"`
-	GiteaUrl       string `long:"gitea-url" description:"Base URL of Gitea instance" env:"GITEA_URL" required:"true"`
-	GiteaPat       string `long:"gitea-pat" description:"Personal Access Token to Gitea" env:"GITEA_PAT" value-name:"PAT" required:"true"`
-	StarredSince   date   `long:"starred-since" description:"Only consider repositories starred after this date" env:"STARRED_SINCE" value-name:"YYYY-MM-DD"`
+
+	StarredSince date `long:"starred-since" description:"Only consider repositories starred after this date" env:"STARRED_SINCE" value-name:"YYYY-MM-DD"`
+
+	GiteaUrl           string `long:"gitea-url" description:"Base URL of Gitea instance" env:"GITEA_URL" required:"true"`
+	GiteaPat           string `long:"gitea-pat" description:"Personal Access Token to Gitea" env:"GITEA_PAT" value-name:"PAT" required:"true"`
+	GiteaDestNamespace string `long:"dest-namespace" description:"Which namespace to mirror into; leave empty to match the source namespace" env:"GITEA_DEST_NAMESPACE"`
 }
 
 func main() {
@@ -90,7 +103,7 @@ func main() {
 	})
 
 	wg.Go(func() {
-		r, err := giteaGetAllRepos(ctx, giteaClient, "")
+		r, err := giteaGetAllRepos(ctx, giteaClient, opts.GiteaDestNamespace)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -111,14 +124,32 @@ func main() {
 
 	ctrlCContextClose()
 
-	for _, v := range githubStars {
+	githubStars = slices.DeleteFunc(githubStars, func(v *github.StarredRepository) bool {
 		t := v.StarredAt.Local()
-		if t.After(opts.StarredSince.Time) {
-			log.Println(*v.Repository.FullName, v.StarredAt.Local().String())
-		}
-	}
+		return t.Before(opts.StarredSince.Time)
+	})
 
-	for _, v := range giteaRepos {
-		log.Println(v.FullName)
+	slices.SortFunc(githubStars, func(a, b *github.StarredRepository) int {
+		// Order descending
+		return b.StarredAt.Local().Compare(a.StarredAt.Local())
+	})
+
+	giteaRepoSet := mapFunc(giteaRepos, func(r *gt.Repository) string {
+		return r.FullName
+	})
+
+	for _, v := range githubStars {
+		destNamespace, destName := v.Repository.GetOwner().GetLogin(), v.Repository.GetName()
+		if opts.GiteaDestNamespace != "" {
+			destName = fmt.Sprintf("%s-%s", destNamespace, destName)
+			destNamespace = opts.GiteaDestNamespace
+		}
+
+		n := fmt.Sprintf("%s/%s", destNamespace, destName)
+		if _, ok := giteaRepoSet[n]; ok {
+			log.Printf("%s exists on Gitea as %s", v.Repository.GetFullName(), n)
+		} else {
+			log.Warnf("%s will be mirrored as %s", v.Repository.GetFullName(), n)
+		}
 	}
 }
