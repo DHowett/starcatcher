@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/signal"
 	"slices"
@@ -16,14 +15,6 @@ import (
 
 	log "github.com/sirupsen/logrus"
 )
-
-func mapFunc[S ~[]V, K comparable, V any](s S, f func(v V) K) map[K]V {
-	m := make(map[K]V, len(s))
-	for _, v := range s {
-		m[f(v)] = v
-	}
-	return m
-}
 
 type date struct {
 	time.Time
@@ -124,6 +115,7 @@ func main() {
 
 	ctrlCContextClose()
 
+	// Filter out all before the star date, sort
 	githubStars = slices.DeleteFunc(githubStars, func(v *github.StarredRepository) bool {
 		t := v.StarredAt.Local()
 		return t.Before(opts.StarredSince.Time)
@@ -134,39 +126,13 @@ func main() {
 		return b.StarredAt.Local().Compare(a.StarredAt.Local())
 	})
 
-	giteaRepoSet := mapFunc(giteaRepos, func(r *gt.Repository) string {
-		return r.FullName
-	})
+	pr := &Planner{}
+	pr.AddSourceRepositories(githubStars)
+	pr.AddDestinationRepositories(giteaRepos)
 
-	giteaMirrorSet := mapFunc(giteaRepos, func(r *gt.Repository) string {
-		return r.OriginalURL
-	})
-
-	for _, v := range githubStars {
-		fn := v.Repository.GetFullName()
-		logger := log.WithField("src", fn)
-
-		if m, ok := giteaMirrorSet[v.Repository.GetCloneURL()]; ok {
-			logger.WithFields(log.Fields{
-				"match": "clone_url",
-				"dest":  m.FullName,
-			}).Print("repo found")
-			continue
-		}
-
-		destNamespace, destName := v.Repository.GetOwner().GetLogin(), v.Repository.GetName()
-		if opts.GiteaDestNamespace != "" {
-			destName = fmt.Sprintf("%s-%s", destNamespace, destName)
-			destNamespace = opts.GiteaDestNamespace
-		}
-
-		n := fmt.Sprintf("%s/%s", destNamespace, destName)
-		logger = logger.WithField("dest", n)
-
-		if _, ok := giteaRepoSet[n]; ok {
-			logger.WithField("match", "name").Print("repo found")
-		} else {
-			logger.Warn("repo needs mirroring")
-		}
+	plan, err := pr.Plan(context.Background())
+	if err != nil {
+		log.Fatal(err)
 	}
+	log.Info(plan)
 }
