@@ -23,7 +23,7 @@ func newParsedRepo(r *gt.Repository) *destRepoWithMetadata {
 	if r.Description != "" {
 		err := json.Unmarshal([]byte(r.Description), &sr.Metadata)
 		if err != nil {
-			log.WithField("repo", r.FullName).Info("failed to parse extra mirror info", err)
+			log.WithField("repo", r.FullName).Info("failed to parse extra mirror info: ", err)
 		}
 
 	}
@@ -49,19 +49,35 @@ func (p *Planner) AddDestinationRepositories(repos []*gt.Repository) {
 
 func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 	_ = ctx
-	giteaRepoSet := intoMapFunc(p.destRepos, func(r *destRepoWithMetadata) string {
+	destReposByName := intoMapFunc(p.destRepos, func(r *destRepoWithMetadata) string {
 		return r.FullName
 	})
 
-	giteaMirrorsByOriginalUrl := intoMapFunc(p.destRepos, func(r *destRepoWithMetadata) string {
+	destReposByOriginalUrl := intoMapFunc(p.destRepos, func(r *destRepoWithMetadata) string {
 		return r.OriginalURL
+	})
+
+	destReposByOriginID := intoMapFunc(p.destRepos, func(r *destRepoWithMetadata) SourceIDPair {
+		if r.Metadata != nil {
+			return SourceIDPair{r.Metadata.Source, r.Metadata.SourceRepoID}
+		}
+		return SourceIDPair{}
 	})
 
 	for _, v := range p.sourceRepos {
 		fn := v.Repository.GetFullName()
 		logger := log.WithField("src", fn)
 
-		if m, ok := giteaMirrorsByOriginalUrl[v.Repository.GetCloneURL()]; ok {
+		srid := SourceIDPair{"github", v.Repository.GetID()}
+		if m, ok := destReposByOriginID[srid]; ok {
+			logger.WithFields(log.Fields{
+				"match": "repo_id",
+				"dest":  m.FullName,
+			}).Print("repo found")
+			continue
+		}
+
+		if m, ok := destReposByOriginalUrl[v.Repository.GetCloneURL()]; ok {
 			logger.WithFields(log.Fields{
 				"match": "clone_url",
 				"dest":  m.FullName,
@@ -78,7 +94,7 @@ func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 		n := fmt.Sprintf("%s/%s", destNamespace, destName)
 		logger = logger.WithField("dest", n)
 
-		if _, ok := giteaRepoSet[n]; ok {
+		if _, ok := destReposByName[n]; ok {
 			logger.WithField("match", "name").Print("repo found")
 		} else {
 			logger.Warn("repo needs mirroring")
