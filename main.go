@@ -53,6 +53,16 @@ func main() {
 		os.Exit(1)
 	}
 
+	ctx, ctrlCContextClose := signal.NotifyContext(context.Background(), os.Interrupt)
+
+	ret := run(ctx)
+
+	ctrlCContextClose()
+
+	os.Exit(ret)
+}
+
+func run(ctx context.Context) int {
 	giteaClient, err := gt.NewClient(opts.GiteaUrl, gt.SetToken(opts.GiteaPat))
 	if err != nil {
 		log.Fatal(err)
@@ -62,8 +72,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-
-	ctx, ctrlCContextClose := signal.NotifyContext(context.Background(), os.Interrupt)
 
 	if opts.GithubUsername == "" {
 		log.Info("Discovering GitHub username")
@@ -109,11 +117,9 @@ func main() {
 	select {
 	case <-ctx.Done():
 		log.Warn("bailing out")
-		os.Exit(1)
+		return 1
 	case <-done:
 	}
-
-	ctrlCContextClose()
 
 	// Filter out all before the star date, sort
 	githubStars = slices.DeleteFunc(githubStars, func(v *github.StarredRepository) bool {
@@ -126,13 +132,15 @@ func main() {
 		return b.StarredAt.Local().Compare(a.StarredAt.Local())
 	})
 
-	pr := &Planner{}
-	pr.AddSourceRepositories(githubStars)
-	pr.AddDestinationRepositories(giteaRepos)
+	p := &Planner{}
+	p.AddSourceRepositories(githubStars)
+	p.AddDestinationRepositories(giteaRepos)
 
-	plan, err := pr.Plan(context.Background())
+	plan, err := p.Plan(ctx)
 	if err != nil {
 		log.Fatal(err)
 	}
 	log.Infof("will mirror %d repositories and repair %d", len(plan.NewMirrors), len(plan.Repairs))
+
+	return 0
 }
