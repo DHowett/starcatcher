@@ -127,7 +127,7 @@ func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 
 				item.DestRepo = m
 			} else {
-				item.DestName = [2]string{destName, destNamespace}
+				item.DestName = [2]string{destNamespace, destName}
 			}
 		}
 
