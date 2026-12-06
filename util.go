@@ -18,3 +18,14 @@ func intoMapOptionalFunc[S ~[]V, K comparable, V any](s S, f func(v V) K) map[K]
 	}
 	return m
 }
+
+func intoSetFunc[S ~[]V, K comparable, V any](s S, f func(v V) K) map[K]bool {
+	m := make(map[K]bool, len(s))
+	for _, v := range s {
+		k := f(v)
+		if k != *new(K) {
+			m[f(v)] = true
+		}
+	}
+	return m
+}

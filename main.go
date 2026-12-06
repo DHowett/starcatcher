@@ -148,5 +148,7 @@ func run(ctx context.Context) int {
 	}
 	log.Infof("will mirror %d repositories and repair %d", len(plan.NewMirrors), len(plan.Repairs))
 
+	Apply(ctx, plan, giteaClient)
+
 	return 0
 }
