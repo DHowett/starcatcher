@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	gt "gitea.dev/sdk"
@@ -35,7 +34,19 @@ type Planner struct {
 	destRepos   []*destRepoWithMetadata
 }
 
-type Plan struct{}
+type PlanItem struct {
+	ID     SourceIDPair
+	Source *github.StarredRepository
+
+	// One or the other
+	DestRepo *destRepoWithMetadata
+	DestName [2]string
+}
+
+type Plan struct {
+	NewMirrors []*PlanItem
+	Repairs    []*PlanItem
+}
 
 func (p *Planner) AddSourceRepositories(repos []*github.StarredRepository) {
 	p.sourceRepos = append(p.sourceRepos, repos...)
@@ -64,6 +75,8 @@ func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 		return SourceIDPair{}
 	})
 
+	pl := &Plan{}
+
 	for _, v := range p.sourceRepos {
 		fn := v.Repository.GetFullName()
 		logger := log.WithField("src", fn)
@@ -77,29 +90,54 @@ func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 			continue
 		}
 
+		item := &PlanItem{
+			ID:     srid,
+			Source: v,
+		}
+
+		// Found by name or origin: add to repair list
 		if m, ok := destReposByOriginalUrl[v.Repository.GetCloneURL()]; ok {
 			logger.WithFields(log.Fields{
 				"match": "clone_url",
 				"dest":  m.FullName,
 			}).Print("repo found")
-			continue
+
+			if m.Metadata != nil {
+				continue
+			}
+
+			item.DestRepo = m
 		}
 
-		destNamespace, destName := v.Repository.GetOwner().GetLogin(), v.Repository.GetName()
-		if opts.GiteaDestNamespace != "" {
-			destName = fmt.Sprintf("%s-%s", destNamespace, destName)
-			destNamespace = opts.GiteaDestNamespace
+		if item.DestRepo == nil {
+			destNamespace, destName := v.Repository.GetOwner().GetLogin(), v.Repository.GetName()
+			if opts.GiteaDestNamespace != "" {
+				destName = fmt.Sprintf("%s-%s", destNamespace, destName)
+				destNamespace = opts.GiteaDestNamespace
+			}
+
+			n := fmt.Sprintf("%s/%s", destNamespace, destName)
+			logger = logger.WithField("dest", n)
+
+			if m, ok := destReposByName[n]; ok {
+				logger.WithField("match", "name").Print("repo found")
+				if m.Metadata != nil {
+					continue
+				}
+
+				item.DestRepo = m
+			} else {
+				item.DestName = [2]string{destName, destNamespace}
+			}
 		}
 
-		n := fmt.Sprintf("%s/%s", destNamespace, destName)
-		logger = logger.WithField("dest", n)
-
-		if _, ok := destReposByName[n]; ok {
-			logger.WithField("match", "name").Print("repo found")
+		if item.DestRepo != nil {
+			// repair items have an existing repo
+			pl.Repairs = append(pl.Repairs, item)
 		} else {
-			logger.Warn("repo needs mirroring")
+			pl.NewMirrors = append(pl.NewMirrors, item)
 		}
 	}
 
-	return nil, errors.New("Unimplemented")
+	return pl, nil
 }

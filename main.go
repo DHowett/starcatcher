@@ -134,5 +134,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Info(plan)
+	log.Infof("will mirror %d repositories and repair %d", len(plan.NewMirrors), len(plan.Repairs))
 }
