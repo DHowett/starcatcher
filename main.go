@@ -36,6 +36,8 @@ var opts struct {
 	GiteaUrl           string `long:"gitea-url" description:"Base URL of Gitea instance" env:"GITEA_URL" required:"true"`
 	GiteaPat           string `long:"gitea-pat" description:"Personal Access Token to Gitea" env:"GITEA_PAT" value-name:"PAT" required:"true"`
 	GiteaDestNamespace string `long:"dest-namespace" description:"Which namespace to mirror into; leave empty to match the source namespace" env:"GITEA_DEST_NAMESPACE"`
+
+	Debug bool `short:"D" description:"Enable more verbose logging"`
 }
 
 func main() {
@@ -51,6 +53,10 @@ func main() {
 			os.Exit(0)
 		}
 		os.Exit(1)
+	}
+
+	if opts.Debug {
+		log.SetLevel(log.DebugLevel)
 	}
 
 	ctx, ctrlCContextClose := signal.NotifyContext(context.Background(), os.Interrupt)
