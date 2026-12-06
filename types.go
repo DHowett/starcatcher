@@ -1,5 +1,7 @@
 package main
 
+import "time"
+
 type Source int
 
 const (
@@ -7,12 +9,12 @@ const (
 )
 
 type SourceIDPair struct {
-	Source string
-	ID     int64
+	Source string `json:"src"`
+	ID     int64  `json:"rid"`
 }
 
 type MirrorMetadata struct {
-	Version      int    `json:"ver"`
-	Source       string `json:"src"`
-	SourceRepoID int64  `json:"rid"`
+	Version   int       `json:"ver"`
+	StarredAt time.Time `json:"sat"`
+	SourceIDPair
 }

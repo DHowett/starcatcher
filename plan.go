@@ -35,8 +35,8 @@ type Planner struct {
 }
 
 type PlanItem struct {
-	ID     SourceIDPair
-	Source *github.StarredRepository
+	Metadata *MirrorMetadata
+	Source   *github.StarredRepository
 
 	// One or the other
 	DestRepo *destRepoWithMetadata
@@ -70,7 +70,7 @@ func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 
 	destReposByOriginID := intoMapFunc(p.destRepos, func(r *destRepoWithMetadata) SourceIDPair {
 		if r.Metadata != nil {
-			return SourceIDPair{r.Metadata.Source, r.Metadata.SourceRepoID}
+			return r.Metadata.SourceIDPair
 		}
 		return SourceIDPair{}
 	})
@@ -91,7 +91,11 @@ func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 		}
 
 		item := &PlanItem{
-			ID:     srid,
+			Metadata: &MirrorMetadata{
+				SourceIDPair: srid,
+				Version:      0,
+				StarredAt:    v.StarredAt.Time,
+			},
 			Source: v,
 		}
 
