@@ -163,6 +163,8 @@ func run(ctx context.Context) int {
 	case <-done:
 	}
 
+	log.Infof("%d stars found, %d existing mirrors", len(githubStars), len(giteaRepos))
+
 	p := &Planner{}
 	p.AddSourceRepositories(githubStars)
 	p.AddDestinationRepositories(giteaRepos)
@@ -171,8 +173,13 @@ func run(ctx context.Context) int {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Infof("will mirror %d repositories and repair %d", len(plan.NewMirrors), len(plan.Repairs))
 
+	if plan.Empty() {
+		log.Info("nothing to do!")
+		return 0
+	}
+
+	log.Infof("will mirror %d repositories and repair %d", len(plan.NewMirrors), len(plan.Repairs))
 	Apply(ctx, plan, dest)
 
 	return 0

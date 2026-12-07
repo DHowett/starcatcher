@@ -145,3 +145,7 @@ func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 
 	return pl, nil
 }
+
+func (p *Plan) Empty() bool {
+	return len(p.NewMirrors) == 0 && len(p.Repairs) == 0
+}
