@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"maps"
 
-	gt "gitea.dev/sdk"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -14,7 +13,7 @@ func marshalMetadata(m *MirrorMetadata) (string, error) {
 	return string(b), err
 }
 
-func Apply(ctx context.Context, p *Plan, giteaClient *gt.Client) {
+func Apply(ctx context.Context, p *Plan, dest Destination) {
 	namespaces := intoSetFunc(p.NewMirrors, func(p *PlanItem) string {
 		if p.DestName[0] != "" {
 			return p.DestName[0]
@@ -26,12 +25,9 @@ func Apply(ctx context.Context, p *Plan, giteaClient *gt.Client) {
 	for ns := range maps.Keys(namespaces) {
 		l := log.WithField("namespace", ns)
 		l.Debug("ensuring namespace")
-		existing, _, _ := giteaClient.Organizations.GetOrg(ctx, ns)
-		if existing != nil {
-			_, _, err := giteaClient.Organizations.CreateOrg(ctx, gt.CreateOrgOption{
-				Name:       ns,
-				Visibility: gt.VisibleTypePrivate,
-			})
+		exists := dest.HasNamespace(ctx, ns)
+		if !exists {
+			err := dest.CreateNamespace(ctx, ns)
 			if err != nil {
 				l.Error("failed to create new namespace")
 				failedNamespaces[ns] = true
@@ -48,9 +44,7 @@ func Apply(ctx context.Context, p *Plan, giteaClient *gt.Client) {
 			continue
 		}
 
-		_, _, err = giteaClient.Repositories.EditRepo(ctx, rep.DestRepo.Owner.UserName, rep.DestRepo.Name, gt.EditRepoOption{
-			Description: &desc,
-		})
+		err = dest.SetRepoDescription(ctx, rep.DestRepo.Owner.UserName, rep.DestRepo.Name, desc)
 
 		if err != nil {
 			l.Debug("failed to write metadata: ", err)

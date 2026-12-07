@@ -28,3 +28,27 @@ func giteaGetAllMirrors(ctx context.Context, client *gt.Client, namespace string
 	}
 	return repos, nil
 }
+
+type giteaDestination struct {
+	*gt.Client
+}
+
+func (d *giteaDestination) HasNamespace(ctx context.Context, ns string) bool {
+	existing, _, _ := d.Client.Organizations.GetOrg(ctx, ns)
+	return existing != nil
+}
+
+func (d *giteaDestination) CreateNamespace(ctx context.Context, ns string) error {
+	_, _, err := d.Client.Organizations.CreateOrg(ctx, gt.CreateOrgOption{
+		Name:       ns,
+		Visibility: gt.VisibleTypePrivate,
+	})
+	return err
+}
+
+func (d *giteaDestination) SetRepoDescription(ctx context.Context, ns string, name string, description string) error {
+	_, _, err := d.Client.Repositories.EditRepo(ctx, ns, name, gt.EditRepoOption{
+		Description: &description,
+	})
+	return err
+}

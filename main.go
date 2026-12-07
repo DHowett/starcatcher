@@ -74,6 +74,9 @@ func run(ctx context.Context) int {
 		log.Fatal(err)
 	}
 
+	var dest Destination
+	dest = &giteaDestination{giteaClient}
+
 	githubClient, err := newGithubClientWithToken(opts.GithubPat)
 	if err != nil {
 		log.Fatal(err)
@@ -148,7 +151,7 @@ func run(ctx context.Context) int {
 	}
 	log.Infof("will mirror %d repositories and repair %d", len(plan.NewMirrors), len(plan.Repairs))
 
-	Apply(ctx, plan, giteaClient)
+	Apply(ctx, plan, dest)
 
 	return 0
 }
