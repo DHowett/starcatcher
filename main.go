@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/signal"
 	"slices"
@@ -34,14 +35,14 @@ func (m mockDestination) HasNamespace(ctx context.Context, ns string) bool {
 
 func (m mockDestination) CreateNamespace(ctx context.Context, ns string) error {
 	_ = ctx
-	log.Infof("DRY-RUN: Would create namespace %s", ns)
+	log.WithField("namespace", ns).Info("DRY-RUN: Would create namespace")
 	return nil
 }
 
 func (m mockDestination) SetRepoDescription(ctx context.Context, ns string, name string, description string) error {
 	_ = ctx
-	log.Infof("DRY-RUN: Would update repository %s/%s", ns, name)
-	log.Infof("DRY-RUN: -> new description: %s", ns, description)
+	l := log.WithField("repo", fmt.Sprintf("%s/%s", ns, name))
+	l.Infof("DRY-RUN: would update description: %s", ns, description)
 	return nil
 }
 
