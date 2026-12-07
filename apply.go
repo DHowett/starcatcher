@@ -28,6 +28,7 @@ func Apply(ctx context.Context, p *Plan, dest Destination) {
 	// process repairs first (they'll be faster, so we can do them serially)
 	for _, item := range p.Repairs {
 		l := log.WithField("dest", item.DestRepo.FullName)
+		l.Info("repairing")
 		err := applyRepair(ctx, item, dest)
 		if err != nil {
 			l.Error("failed to repair: ", err)
@@ -69,6 +70,7 @@ func applyEnsureNamespace(ctx context.Context, ns string, dest Destination) bool
 	l.Debug("ensuring namespace")
 	exists := dest.HasNamespace(ctx, ns)
 	if !exists {
+		l.Info("creating namespace")
 		err := dest.CreateNamespace(ctx, ns)
 		if err != nil {
 			l.Error("failed to create new namespace: ", err)
