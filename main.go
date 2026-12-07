@@ -25,6 +25,26 @@ func (d *date) UnmarshalFlag(value string) (err error) {
 	return
 }
 
+type mockDestination struct{}
+
+func (m mockDestination) HasNamespace(ctx context.Context, ns string) bool {
+	_, _ = ctx, ns
+	return false
+}
+
+func (m mockDestination) CreateNamespace(ctx context.Context, ns string) error {
+	_ = ctx
+	log.Infof("DRY-RUN: Would create namespace %s", ns)
+	return nil
+}
+
+func (m mockDestination) SetRepoDescription(ctx context.Context, ns string, name string, description string) error {
+	_ = ctx
+	log.Infof("DRY-RUN: Would update repository %s/%s", ns, name)
+	log.Infof("DRY-RUN: -> new description: %s", ns, description)
+	return nil
+}
+
 var opts struct {
 	Config func(s string) error `long:"config" short:"c" description:"path to a config.ini" no-ini:"true"`
 
@@ -37,7 +57,8 @@ var opts struct {
 	GiteaPat           string `long:"gitea-pat" description:"Personal Access Token to Gitea" env:"GITEA_PAT" value-name:"PAT" required:"true"`
 	GiteaDestNamespace string `long:"dest-namespace" description:"Which namespace to mirror into; leave empty to match the source namespace" env:"GITEA_DEST_NAMESPACE"`
 
-	Debug bool `short:"D" description:"Enable more verbose logging"`
+	Debug  bool `short:"D" description:"Enable more verbose logging"`
+	DryRun bool `short:"n" long:"dry-run" description:"Do not write to the actual destination forge"`
 }
 
 func main() {
@@ -75,7 +96,10 @@ func run(ctx context.Context) int {
 	}
 
 	var dest Destination
-	dest = &giteaDestination{giteaClient}
+	dest = mockDestination{}
+	if !opts.DryRun {
+		dest = &giteaDestination{giteaClient}
+	}
 
 	githubClient, err := newGithubClientWithToken(opts.GithubPat)
 	if err != nil {
