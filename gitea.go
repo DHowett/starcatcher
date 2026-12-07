@@ -34,8 +34,8 @@ type giteaDestination struct {
 }
 
 func (d *giteaDestination) HasNamespace(ctx context.Context, ns string) bool {
-	existing, _, _ := d.Client.Organizations.GetOrg(ctx, ns)
-	return existing != nil
+	existing, _, err := d.Client.Organizations.GetOrg(ctx, ns)
+	return existing != nil && err == nil
 }
 
 func (d *giteaDestination) CreateNamespace(ctx context.Context, ns string) error {
