@@ -41,7 +41,7 @@ func (m mockDestination) CreateNamespace(ctx context.Context, ns string) error {
 func (m mockDestination) SetRepoDescription(ctx context.Context, ns string, name string, description string) error {
 	_ = ctx
 	l := log.WithField("repo", fmt.Sprintf("%s/%s", ns, name))
-	l.Infof("DRY-RUN: would update description: %s", ns, description)
+	l.Infof("DRY-RUN: would update description: %s", description)
 	return nil
 }
 
