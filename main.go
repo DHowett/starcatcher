@@ -100,7 +100,7 @@ func run(ctx context.Context) int {
 
 	done := make(chan bool)
 	wg.Go(func() {
-		r, err := githubGetAllStarred(ctx, githubClient, opts.GithubUsername)
+		r, err := githubGetAllStarred(ctx, githubClient, opts.GithubUsername, opts.StarredSince.Time)
 		if err != nil {
 			log.Fatal(err)
 		}

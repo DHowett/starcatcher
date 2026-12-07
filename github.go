@@ -21,9 +21,11 @@ func githubGetUsername(ctx context.Context, client *github.Client) (string, erro
 	return u.GetLogin(), nil
 }
 
-func githubGetAllStarred(ctx context.Context, client *github.Client, user string) ([]*github.StarredRepository, error) {
+func githubGetAllStarred(ctx context.Context, client *github.Client, user string, starredAfterDate time.Time) ([]*github.StarredRepository, error) {
 	opt := &github.ActivityListStarredOptions{
-		ListOptions: github.ListOptions{PerPage: 100},
+		ListOptions: github.ListOptions{PerPage: 20},
+		Sort:        "created",
+		Direction:   "desc",
 	}
 
 	repos := make([]*github.StarredRepository, 0, 16)
@@ -31,6 +33,16 @@ func githubGetAllStarred(ctx context.Context, client *github.Client, user string
 		r, response, err := client.Activity.ListStarred(ctx, user, opt)
 		if err != nil {
 			return nil, err
+		}
+
+		if r[len(r)-1].StarredAt.Time.Before(starredAfterDate) {
+			// last repo on this page is out of range, so we're done
+			response.NextPage = 0
+			last := lowerBoundFunc(r, func(repo *github.StarredRepository) bool {
+				// this list is sorted descending, so we need to structure the predicate such that it returnsm true for the first half
+				return repo.StarredAt.Time.After(starredAfterDate)
+			})
+			r = r[:last]
 		}
 
 		repos = append(repos, r...)
