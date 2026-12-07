@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"slices"
 	"sync"
 	"time"
 
@@ -163,17 +162,6 @@ func run(ctx context.Context) int {
 		return 1
 	case <-done:
 	}
-
-	// Filter out all before the star date, sort
-	githubStars = slices.DeleteFunc(githubStars, func(v *github.StarredRepository) bool {
-		t := v.StarredAt.Local()
-		return t.Before(opts.StarredSince.Time)
-	})
-
-	slices.SortFunc(githubStars, func(a, b *github.StarredRepository) int {
-		// Order descending
-		return b.StarredAt.Local().Compare(a.StarredAt.Local())
-	})
 
 	p := &Planner{}
 	p.AddSourceRepositories(githubStars)
