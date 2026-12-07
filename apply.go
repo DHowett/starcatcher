@@ -41,7 +41,10 @@ func applyMirrorFromChannel(ctx context.Context, in chan *PlanItem, dest Destina
 		select {
 		case <-ctx.Done():
 			return
-		case item := <-in:
+		case item, ok := <-in:
+			if !ok {
+				return
+			}
 			applyMirror(ctx, item, dest)
 		}
 	}
