@@ -26,4 +26,5 @@ type Destination interface {
 	HasNamespace(ctx context.Context, ns string) bool
 	CreateNamespace(ctx context.Context, ns string) error
 	SetRepoDescription(ctx context.Context, ns string, name string, description string) error
+	CreateMirrorRepo(ctx context.Context, ns string, name string, cloneUrl string, sourceToken string, description string) error
 }

@@ -52,3 +52,20 @@ func (d *giteaDestination) SetRepoDescription(ctx context.Context, ns string, na
 	})
 	return err
 }
+
+func (d *giteaDestination) CreateMirrorRepo(ctx context.Context, ns string, name string, cloneUrl string, sourceToken string, description string) error {
+	opt := gt.MigrateRepoOption{
+		RepoOwner:   ns,
+		RepoName:    name,
+		CloneAddr:   cloneUrl,
+		Service:     gt.GitServiceGithub,
+		AuthToken:   sourceToken,
+		Private:     true,
+		Description: description,
+
+		Mirror:         true,
+		MirrorInterval: "24h",
+	}
+	_, _, err := d.Client.Repositories.MigrateRepo(ctx, opt)
+	return err
+}

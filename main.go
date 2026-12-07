@@ -46,6 +46,15 @@ func (m mockDestination) SetRepoDescription(ctx context.Context, ns string, name
 	return nil
 }
 
+func (m mockDestination) CreateMirrorRepo(ctx context.Context, ns string, name string, cloneUrl string, sourceToken string, description string) error {
+	_ = ctx
+	_ = sourceToken
+	l := log.WithField("repo", fmt.Sprintf("%s/%s", ns, name))
+	l.Infof("DRY-RUN: will mirror %s", cloneUrl)
+	l.Infof("DRY-RUN: -> description: %s", description)
+	return nil
+}
+
 var opts struct {
 	Config func(s string) error `long:"config" short:"c" description:"path to a config.ini" no-ini:"true"`
 
