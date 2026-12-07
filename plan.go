@@ -86,7 +86,7 @@ func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 			logger.WithFields(log.Fields{
 				"match": "repo_id",
 				"dest":  m.FullName,
-			}).Print("repo found")
+			}).Debug("repo found")
 			continue
 		}
 
@@ -104,7 +104,7 @@ func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 			logger.WithFields(log.Fields{
 				"match": "clone_url",
 				"dest":  m.FullName,
-			}).Print("repo found")
+			}).Print("repo found, in need of repair")
 
 			if m.Metadata != nil {
 				continue
@@ -124,7 +124,7 @@ func (p *Planner) Plan(ctx context.Context) (*Plan, error) {
 			logger = logger.WithField("dest", n)
 
 			if m, ok := destReposByName[n]; ok {
-				logger.WithField("match", "name").Print("repo found")
+				logger.WithField("match", "name").Print("repo found, in need of repair")
 				if m.Metadata != nil {
 					continue
 				}
