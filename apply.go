@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"sync"
 
 	log "github.com/sirupsen/logrus"
 )
@@ -12,6 +13,39 @@ import (
 func marshalMetadata(m *MirrorMetadata) (string, error) {
 	b, err := json.Marshal(m)
 	return string(b), err
+}
+
+func applyMirror(ctx context.Context, item *PlanItem, dest Destination) {
+	fn := fmt.Sprintf("%s/%s", item.DestName[0], item.DestName[1])
+	l := log.WithFields(log.Fields{
+		"dest": fn,
+		"src":  item.Source.Repository.GetFullName(),
+	})
+
+	l.Info("creating mirror")
+
+	desc, err := marshalMetadata(item.Metadata)
+	if err != nil {
+		l.Error("failed to marshal metadata: ", err)
+		return
+	}
+
+	err = dest.CreateMirrorRepo(ctx, item.DestName[0], item.DestName[1], item.Source.Repository.GetCloneURL(), opts.GithubPat, desc)
+	if err != nil {
+		l.Error("failed to create mirror: ", err)
+	}
+}
+
+func applyMirrorFromChannel(ctx context.Context, in chan *PlanItem, dest Destination) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case item := <-in:
+			applyMirror(ctx, item, dest)
+		}
+	}
+
 }
 
 func Apply(ctx context.Context, p *Plan, dest Destination) {
@@ -52,22 +86,28 @@ func Apply(ctx context.Context, p *Plan, dest Destination) {
 		}
 	}
 
-	for _, item := range p.NewMirrors {
-		fn := fmt.Sprintf("%s/%s", item.DestName[0], item.DestName[1])
-		l := log.WithFields(log.Fields{
-			"dest": fn,
-			"src":  item.Source.Repository.GetFullName(),
-		})
+	var wg sync.WaitGroup
+	runners := 4
+	pending := make(chan *PlanItem)
 
-		desc, err := marshalMetadata(item.Metadata)
-		if err != nil {
-			l.Error("failed to marshal metadata: ", err)
+	for i := 0; i < runners; i++ {
+		wg.Go(func() { applyMirrorFromChannel(ctx, pending, dest) })
+	}
+
+outer:
+	for _, item := range p.NewMirrors {
+		if failedNamespaces[item.DestName[0]] {
+			log.Warnf("Skipping %s since namespace %s failed", item.Source.Repository.GetFullName(), item.DestName[0])
 			continue
 		}
-
-		err = dest.CreateMirrorRepo(ctx, item.DestName[0], item.DestName[1], item.Source.Repository.GetCloneURL(), opts.GithubPat, desc)
-		if err != nil {
-			l.Error("failed to create mirror: ", err)
+		select {
+		case <-ctx.Done():
+			log.Warn("bailing out")
+			break outer
+		case pending <- item:
 		}
 	}
+	close(pending)
+
+	wg.Wait()
 }
