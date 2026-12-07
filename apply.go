@@ -36,21 +36,6 @@ func applyMirror(ctx context.Context, item *PlanItem, dest Destination) {
 	}
 }
 
-func applyMirrorFromChannel(ctx context.Context, in chan *PlanItem, dest Destination) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case item, ok := <-in:
-			if !ok {
-				return
-			}
-			applyMirror(ctx, item, dest)
-		}
-	}
-
-}
-
 func Apply(ctx context.Context, p *Plan, dest Destination) {
 	namespaces := intoSetFunc(p.NewMirrors, func(p *PlanItem) string {
 		if p.DestName[0] != "" {
@@ -94,7 +79,11 @@ func Apply(ctx context.Context, p *Plan, dest Destination) {
 	pending := make(chan *PlanItem)
 
 	for i := 0; i < runners; i++ {
-		wg.Go(func() { applyMirrorFromChannel(ctx, pending, dest) })
+		wg.Go(func() {
+			for item := range pending {
+				applyMirror(ctx, item, dest)
+			}
+		})
 	}
 
 outer:
