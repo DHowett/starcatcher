@@ -2,6 +2,12 @@
 
 Mirrors your GitHub stars to a Gitea instance.
 
+## Installation
+
+```bash
+go install howett.net/starcatcher@latest
+```
+
 ## Usage
 
 ```
